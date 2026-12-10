@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
+# ECE 5960 A22: cocotb test of the 1 bit full adder (all 8 rows of the truth table)
 
 import cocotb
 from cocotb.clock import Clock
@@ -24,17 +25,28 @@ async def test_project(dut):
     dut.rst_n.value = 1
 
     dut._log.info("Test project behavior")
+    dut._log.info("A B Cin | Sum Cout")
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+    # Apply every input combination: ui_in[0] = A, ui_in[1] = B, ui_in[2] = Cin
+    for value in range(8):
+        a = value & 1
+        b = (value >> 1) & 1
+        cin = (value >> 2) & 1
+        dut.ui_in.value = value
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+        # Wait a few clock cycles to see the output values
+        await ClockCycles(dut.clk, 10)
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
+        total = a + b + cin
+        exp_sum = total & 1
+        exp_cout = total >> 1
+        out = int(dut.uo_out.value)
+        got_sum = out & 1
+        got_cout = (out >> 1) & 1
+        dut._log.info(f"{a} {b}  {cin}  |  {got_sum}    {got_cout}")
 
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+        assert got_sum == exp_sum, f"Sum wrong for A={a} B={b} Cin={cin}"
+        assert got_cout == exp_cout, f"Cout wrong for A={a} B={b} Cin={cin}"
+        assert out >> 2 == 0, "unused outputs must stay 0"
+
+    dut._log.info("All 8 truth table rows passed")
